@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GRAPE: Rethinking the Velocity Field and Integration for Inversion-Free Flow Editing</title>
+<meta name="description" content="GRAPE (ICLR 2027): training-free, inversion-free image editing that evaluates both conditions at a shared observation of the current edit and lengthens steps when the edit lags behind the noise schedule.">
+<meta property="og:title" content="GRAPE: Rethinking the Velocity Field and Integration for Inversion-Free Flow Editing">
+<meta property="og:description" content="Training-free, inversion-free image editing with flow models. ICLR 2027.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2064%2066%22%3E%3Ctext%20x%3D%2230%22%20y%3D%2260%22%20text-anchor%3D%22middle%22%20font-family%3D%22Georgia%2Cserif%22%20font-weight%3D%22700%22%20font-size%3D%2256%22%20fill%3D%22%235a3d6e%22%3EG%3C/text%3E%3Cpath%20d%3D%22M35%2013%20Q34%208%2032%204%22%20fill%3D%22none%22%20stroke%3D%22%237d6c58%22%20stroke-width%3D%222.4%22%20stroke-linecap%3D%22round%22/%3E%3Cpath%20d%3D%22M33%2012%20c4.5%20-7.2%2014.4%20-8.1%2019.8%20-4.5%20c-3.6%206.3%20-12.6%208.1%20-19.8%204.5z%22%20fill%3D%22%239aaa86%22/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;0,8..60,700;1,8..60,400&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<style>
+:root{color-scheme:light;
+  --bg:#f7f8fa; --card:#ffffff; --ink:#1d2330; --sub:#5c6574; --faint:#8a93a1; --line:#e2e6ec;
+  --acc:#5a3d6e;        /* GRAPE */
+  --acc-soft:#f1ecf5;
+  --num:#a8742a;        /* section numbers */
+  --fe:#8d97a5;         /* FlowEdit */
+  --ga:#3f7fa6;         /* GA field */
+  --serif:"Source Serif 4",Georgia,"Times New Roman",serif;
+}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.7 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+img{max-width:100%;display:block}
+a{color:var(--acc)}
+p{margin:0 0 14px}
+h1,h2,h3{font-family:var(--serif);font-weight:600;margin:0;letter-spacing:-.005em}
+.col{max-width:860px;margin:0 auto;padding:0 max(22px,env(safe-area-inset-left,0px))}
+section{padding:64px 0;border-top:1px solid var(--line)}
+section.first{border-top:0;padding-top:8px}
+.m .katex{font-size:1.08em}
+.small{font-size:14px;color:var(--sub)}
+.cap{font-size:13.5px;color:var(--sub);text-align:center;margin-top:10px}
+b,strong{font-weight:600}
+.hl{color:var(--acc);font-weight:600}
+
+/* header */
+header{padding:72px 0 36px;text-align:center}
+.venue{font-family:var(--serif);color:var(--num);font-size:22px;font-weight:600;letter-spacing:.04em}
+h1{font-size:clamp(54px,9vw,88px);line-height:1;margin-top:14px;color:var(--ink)}
+h1 .g{position:relative;display:inline-block;color:var(--acc)}
+h1 .gleaf{position:absolute;width:.34em;height:auto;left:.3em;top:-.085em}
+h1 .mark{display:inline-block;height:.82em;vertical-align:-.04em;margin-right:.16em}
+h1 .mark svg{height:100%;width:auto;display:block}
+h1 .mark .emo{font-size:.78em;line-height:1;display:block;font-family:"Apple Color Emoji","Segoe UI Emoji",sans-serif}
+.picker{margin:26px auto 0;max-width:820px;border:1px dashed #c9cfd8;border-radius:10px;padding:12px 14px;background:var(--card)}
+.picker .t{font-size:12.5px;color:var(--faint);margin-bottom:8px}
+.picker .opts{display:grid;grid-template-columns:repeat(auto-fill,minmax(70px,1fr));gap:8px}
+.picker button{display:flex;flex-direction:column;align-items:center;gap:4px;width:auto;padding:8px 4px 6px;border:1px solid var(--line);border-radius:8px;background:var(--card);cursor:pointer;font:inherit;font-size:12px;color:var(--sub)}
+.picker button[aria-pressed=true]{border-color:var(--acc);background:var(--acc-soft);color:var(--acc);font-weight:600}
+.picker button span{height:34px;display:flex;align-items:center}
+.picker button svg{height:34px;width:auto}
+.picker button .emo{font-size:28px;font-family:"Apple Color Emoji","Segoe UI Emoji",sans-serif}
+/* hi-res */
+.hrpair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.hrpair figure,.hrrow figure{margin:0}
+.hrpair figcaption,.hrrow figcaption{font-size:13px;color:var(--sub);text-align:center;margin-bottom:5px}
+.hrpair figure.me figcaption{color:var(--acc);font-weight:600}
+.hrpair .t,.hrrow .t{aspect-ratio:1;overflow:hidden;border-radius:5px;background:#eef0f3}
+.hrpair img,.hrrow img{width:100%;height:100%;object-fit:cover}
+.hrrow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:10px}
+.hrrow figcaption{font-size:12px}
+@media(max-width:560px){.hrrow{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.subtitle{font-family:var(--serif);font-size:clamp(23px,3.2vw,32px);line-height:1.28;color:var(--acc);margin:16px auto 0;max-width:34ch;font-weight:600}
+.authors{margin-top:22px;font-size:16px;display:flex;flex-wrap:wrap;justify-content:center;row-gap:2px}
+.authors .nm{white-space:nowrap}
+.authors .dot{color:var(--faint);margin:0 8px}
+.aff{color:var(--sub);font-size:14.5px;margin-top:4px}
+.links{display:flex;justify-content:center;flex-wrap:wrap;gap:10px;margin-top:22px}
+.links a{display:inline-flex;align-items:center;gap:7px;min-height:42px;padding:0 16px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);text-decoration:none;font-size:14.5px;font-weight:500}
+.links a:hover{border-color:#c9cfd8}
+.links a[aria-disabled=true]{color:var(--faint);cursor:default}
+.links svg{width:16px;height:16px}
+
+/* teaser */
+.teaser{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-top:8px}
+.tgrid{display:grid;grid-template-columns:auto repeat(6,minmax(0,1fr));gap:6px;align-items:center}
+.tgrid .rl{font-size:12.5px;color:var(--sub);writing-mode:vertical-rl;transform:rotate(180deg);text-align:center}
+.tgrid .rl.me{color:var(--acc);font-weight:600}
+.tgrid img{aspect-ratio:1;width:100%;object-fit:cover;border-radius:4px}
+.tgrid .pr{font-size:12px;color:var(--sub);text-align:center;line-height:1.35}
+.tgrid .pr em{font-style:normal;color:var(--acc);font-weight:600}
+@media(max-width:640px){.tgrid{grid-template-columns:auto repeat(3,minmax(0,1fr))}.tgrid .x{display:none}}
+
+/* prose */
+.intro p:not(.question):not(.cap){font-size:16.5px}
+.question{font-family:var(--serif);font-size:clamp(26px,3.8vw,36px);color:var(--acc);text-align:center;margin:40px auto 6px;line-height:1.3;max-width:28ch;font-weight:600}
+.answer{font-family:var(--serif);font-size:clamp(25px,3.4vw,33px);color:var(--acc);text-align:center;margin:46px auto 0;line-height:1.3;max-width:30ch;font-weight:600}
+h2{font-size:clamp(28px,4vw,38px);line-height:1.2;margin-bottom:20px}
+h2 .n{color:var(--num);margin-right:.3em}
+h3{font-size:21px;margin:30px 0 10px}
+ul.obs{list-style:none;padding:0;margin:0 0 14px}
+ul.obs li{margin:0 0 10px;padding-left:18px}
+ul.obs li b{color:var(--ga)}
+.eq{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:18px 16px;margin:18px 0;overflow-x:auto;text-align:center;font-size:18px;color:var(--ink)}
+.eq .katex{font-size:1.05em}
+@media(max-width:560px){.eq{font-size:14.5px;padding:14px 10px}}
+.eq .katex-display{margin:.2em 0}
+.katex .hlc{color:var(--acc)}
+.katex .bad{color:#a2574a}
+.bad-t{color:#a2574a;font-weight:600}
+.thm{background:var(--acc-soft);border-radius:10px;padding:16px 20px;margin:20px 0}
+.thm-h{font-family:var(--serif);font-weight:600;font-size:18px;color:var(--acc);margin-bottom:6px}
+.thm .eq{background:#fff}
+
+/* cards */
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px;margin:22px 0}
+.card .title{font-family:var(--serif);font-weight:600;font-size:17px;color:var(--ink);margin-bottom:12px}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
+.tabs button{font:inherit;font-size:14px;min-height:38px;padding:0 14px;border:1px solid var(--line);border-radius:7px;background:var(--card);color:var(--sub);cursor:pointer}
+.tabs button[aria-pressed=true]{border-color:var(--acc);color:var(--acc);background:var(--acc-soft);font-weight:600}
+
+/* fields figure */
+.fgrid{display:grid;grid-template-columns:7.2em repeat(3,minmax(0,1fr));gap:8px;align-items:center}
+.fgrid .h{font-size:13px;color:var(--sub);text-align:center}
+.fgrid .h.me{color:var(--acc);font-weight:600}
+.fgrid .rl{font-size:12.5px;color:var(--sub);line-height:1.3}
+.fgrid .cell{aspect-ratio:1;overflow:hidden;border-radius:5px;background:#eef0f3}
+.fgrid .cell img{width:100%;height:100%;object-fit:cover}
+.fgrid .empty{background:none}
+.prompt{font-size:14px;color:var(--sub);margin-top:12px;text-align:center}
+.prompt .d{color:#a2574a;text-decoration:line-through;text-decoration-thickness:1px}
+.prompt .a{color:var(--acc);font-weight:600}
+.prompt .arr{margin:0 8px;color:var(--faint)}
+@media(max-width:560px){.fgrid{grid-template-columns:4.6em repeat(3,minmax(0,1fr))}}
+
+/* tables */
+.tw{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14.5px;font-variant-numeric:tabular-nums}
+th,td{padding:7px 12px;text-align:center;border-bottom:1px solid var(--line);white-space:nowrap}
+th{font-weight:600;font-size:13.5px;color:var(--sub);border-bottom:1.5px solid var(--ink)}
+th:first-child,td:first-child{text-align:left}
+tr.me td{background:var(--acc-soft)}
+tr.me td:first-child{color:var(--acc);font-weight:600}
+td.b{font-weight:700}
+.tnote{font-size:13px;color:var(--sub);margin-top:8px;text-align:center}
+
+/* charts */
+.chart svg{width:100%;display:block;overflow:visible}
+.chart text{font-family:Inter,system-ui,sans-serif;font-size:12px;fill:var(--sub)}
+.chart .ax{stroke:var(--line)}
+.chart .lab{font-size:13px;font-weight:600}
+.legend{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 18px;font-size:13px;color:var(--sub);margin-top:6px}
+.replay{font:inherit;font-size:13px;border:1px solid var(--line);background:var(--card);color:var(--sub);border-radius:6px;padding:2px 10px;cursor:pointer}
+.legend i{display:inline-block;width:16px;height:3px;border-radius:2px;vertical-align:middle;margin-right:6px}
+
+/* ablation ladder */
+.ladder{display:grid;gap:10px}
+.ladder .row{display:grid;grid-template-columns:minmax(0,15em) minmax(0,1fr) 3.2em;gap:12px;align-items:center;font-size:14px}
+.ladder .tr{height:12px;background:#eef0f3;border-radius:6px;overflow:hidden}
+.ladder .tr i{display:block;height:100%;border-radius:6px;background:var(--fe)}
+.ladder .row.me i{background:var(--acc)}
+.ladder .row.me span:first-child{color:var(--acc);font-weight:600}
+.ladder b{text-align:right;font-variant-numeric:tabular-nums}
+@media(max-width:560px){.ladder .row{grid-template-columns:minmax(0,1fr) 3.2em}.ladder .tr{grid-column:1/-1;order:3}}
+
+.paper{background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px;margin:22px 0;overflow-x:auto}
+.paper img{width:100%;height:auto}
+@media(max-width:600px){.paper img.wide{min-width:600px}}
+
+/* preference */
+.pref{display:grid;gap:9px}
+.pref .row{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:12px;align-items:center;font-size:14px}
+.pref .st{display:flex;height:26px;border-radius:5px;overflow:hidden;font-size:12px;font-weight:600}
+.pref .st span{display:flex;align-items:center;justify-content:center;white-space:nowrap}
+.pref .s1{background:var(--acc);color:#fff}
+.pref .s2{background:#d9dde4;color:var(--ink)}
+.pref .s3{background:#b7bec9;color:var(--ink)}
+@media(max-width:520px){.pref .sm{font-size:0}}
+
+/* comparisons */
+.cgrid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.cgrid figure{margin:0}
+.cgrid figcaption{font-size:12.5px;color:var(--sub);text-align:center;margin-bottom:5px}
+.cgrid figure.me figcaption{color:var(--acc);font-weight:600}
+.cgrid .t{aspect-ratio:1;overflow:hidden;border-radius:5px;background:#eef0f3}
+.cgrid img{width:100%;height:100%;object-fit:cover}
+.cnav{display:flex;align-items:center;justify-content:center;gap:12px;margin-top:14px}
+.cnav button{font:inherit;font-size:14px;min-height:38px;padding:0 14px;border:1px solid var(--line);border-radius:7px;background:var(--card);cursor:pointer;color:var(--ink)}
+.cnav span{font-size:13.5px;color:var(--sub);min-width:4em;text-align:center}
+@media(max-width:600px){.cgrid{grid-template-columns:repeat(3,minmax(0,1fr))}.cgrid .opt{display:none}}
+
+/* citation */
+pre{background:#1f2430;color:#e8ebf0;border-radius:8px;padding:18px 20px;font-size:13.5px;line-height:1.6;overflow-x:auto;margin:0}
+.cite{position:relative}
+.cpy{position:absolute;top:10px;right:10px;font:inherit;font-size:13px;min-height:34px;padding:0 12px;border:0;border-radius:6px;background:#3a4252;color:#fff;cursor:pointer}
+footer{padding:28px 0 40px;color:var(--faint);font-size:13.5px;text-align:center;border-top:1px solid var(--line)}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="col">
+    <div class="venue">ICLR 2027</div>
+    <h1><span class="g">G<svg class="gleaf" viewBox="0 0 30 29.5" aria-hidden="true"><path d="M9 28.5 Q8.2 15.5 5 6" fill="none" stroke="#7d6c58" stroke-width="2.4" stroke-linecap="round"/><path d="M7 12 c5 -8 16 -9 22 -5 c-4 7 -14 9 -22 5z" fill="#9aaa86"/><path d="M7 12 q11 -3 22 -5" fill="none" stroke="#7f9070" stroke-width=".9"/></svg></span>RAPE</h1>
+    <p class="subtitle">Rethinking the Velocity Field and Integration for Inversion-Free Flow Editing</p>
+    <div class="authors"><span class="nm">Useok Choi</span><span class="dot">·</span><span class="nm">Sunyoung Jung</span><span class="dot">·</span><span class="nm">Seong Jae Hwang</span></div>
+    <div class="aff">MICV Lab, Yonsei University</div>
+    <div class="links">
+      <a aria-disabled="true" role="link" title="Coming soon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/></svg>Paper (soon)</a>
+      <a aria-disabled="true" role="link" title="Coming soon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16v16H4z"/><path d="M8 9h8M8 13h8M8 17h5"/></svg>arXiv (soon)</a>
+      <a href="https://github.com/useok-choi/GRAPE"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m8 7-5 5 5 5M16 7l5 5-5 5"/></svg>Code</a>
+    </div>
+  </div>
+</header>
+
+<section class="first">
+  <div class="col intro">
+    <div class="teaser" aria-label="Examples of GRAPE edits on SD3">
+      <div class="tgrid" id="teaser"></div>
+    </div>
+    <p class="cap">Source images (top) and GRAPE edits (bottom) on SD3, without inversion, optimization or masks.</p>
+
+    <p style="margin-top:34px">Inversion-free editing methods such as FlowEdit edit an image by following the difference between target- and source-conditional velocities of a pretrained flow model. They avoid inversion, but they often change content that the prompt did not ask to change: orientation, geometry, background.</p>
+    <p>We revisit the two choices that every such method makes at each step: <b>where</b> the two velocities are evaluated, and <b>how far</b> the edit moves along their difference.</p>
+    <p class="question">Are these editing velocities constructed and integrated the right way?</p>
+  </div>
+</section>
+
+<section id="field">
+  <div class="col">
+    <h2><span class="n">1.</span>Where to evaluate the velocities</h2>
+    <p>FlowEdit evaluates the source velocity at a noised source <span class="m" data-tex="q_i">q_i</span> and the target velocity at a shifted state <span class="m" data-tex="p_i">p_i</span>. Because the two states differ, their difference responds not only to the change of condition but also to the difference between the states, a denoising response that can alter content which should be preserved.</p>
+    <p>We instead evaluate both conditions at one shared noisy observation of the current edit:</p>
+    <div class="eq m" data-d="1" data-tex="\begin{gathered}s_i=(1-\sigma_i)\,z_i+\sigma_i\epsilon_i\\ u_i^{\mathrm{GA}}=v_{\mathrm{src}}(s_i,\sigma_i)-v_{\mathrm{tgt}}(s_i,\sigma_i)\end{gathered}">s_i = (1 − σ_i) z_i + σ_i ε_i, u_i^GA = v_src(s_i) − v_tgt(s_i)</div>
+    <h3>This direction ascends the edit's preference</h3>
+    <p>How strongly does the current edit favor the target prompt over the source prompt? We measure this <b>target-relative preference</b> at the shared observation <span class="m" data-tex="s_i">s_i</span>; it approaches the preference of <span class="m" data-tex="z_i">z_i</span> itself as <span class="m" data-tex="\sigma_i">σ_i</span> decreases.</p>
+    <div class="eq m" data-d="1" data-tex="F_i(z_i;\epsilon_i)=\log\frac{p_{\sigma_i}(s_i\mid c_{\mathrm{tgt}})}{p_{\sigma_i}(s_i\mid c_{\mathrm{src}})}">F_i = log p(s_i | c_tgt) / p(s_i | c_src)</div>
+    <div class="thm">
+      <div class="thm-h">Gradient alignment</div>
+      <p>Under population-optimal velocities, evaluating both conditions at the same observation cancels their condition-independent terms, and the gradient of the preference is a positive multiple of the field:</p>
+      <div class="eq m" data-d="1" data-sm="\begin{aligned}\nabla_{z_i}F_i&=\frac{(1-\sigma_i)^2}{\sigma_i}\\&\quad\times\htmlClass{hlc}{\big[\,v^{*}_{\mathrm{src}}(s_i,\sigma_i)-v^{*}_{\mathrm{tgt}}(s_i,\sigma_i)\,\big]}\end{aligned}" data-tex="\nabla_{z_i}F_i=\frac{(1-\sigma_i)^2}{\sigma_i}\;\htmlClass{hlc}{\big[\,v^{*}_{\mathrm{src}}(s_i,\sigma_i)-v^{*}_{\mathrm{tgt}}(s_i,\sigma_i)\,\big]}">∇F_i = ((1 − σ_i)²/σ_i) [v*_src(s_i) − v*_tgt(s_i)]</div>
+      <p style="margin:0">The field therefore points along the <b>steepest local increase in target-relative preference</b>. We call it the <b>gradient-aligned (GA) field</b>.</p>
+    </div>
+    <p>FlowEdit's field does not have this form. It splits into a steering term evaluated at <span class="m" data-tex="p_i">p_i</span>, which drifts from the current edit as changes accumulate, plus a <span class="bad-t">source-field correction</span> that the preference objective does not imply:</p>
+    <div class="eq m" data-d="1" data-sm="\begin{aligned}u_i^{\mathrm{FE},*}=\;&\underbrace{\frac{\sigma_i}{1-\sigma_i}\nabla_{p_i}\log\frac{p_{\sigma_i}(p_i\mid c_{\mathrm{tgt}})}{p_{\sigma_i}(p_i\mid c_{\mathrm{src}})}}_{\text{steering at }p_i}\\&+\underbrace{\htmlClass{bad}{v^{*}_{\mathrm{src}}(q_i,\sigma_i)-v^{*}_{\mathrm{src}}(p_i,\sigma_i)}}_{\text{source-field correction}}\end{aligned}" data-tex="u_i^{\mathrm{FE},*}=\underbrace{\frac{\sigma_i}{1-\sigma_i}\nabla_{p_i}\log\frac{p_{\sigma_i}(p_i\mid c_{\mathrm{tgt}})}{p_{\sigma_i}(p_i\mid c_{\mathrm{src}})}}_{\text{steering at }p_i}+\underbrace{\htmlClass{bad}{v^{*}_{\mathrm{src}}(q_i,\sigma_i)-v^{*}_{\mathrm{src}}(p_i,\sigma_i)}}_{\text{source-field correction}}">u^FE* = steering at p_i + source-field correction</div>
+    <p class="small">With classifier-free guidance, the GA field stays aligned with the gradient of a modified potential: equal source and target guidance weights scale <span class="m" data-tex="F_i">F_i</span>, and unequal weights add a log-density-ratio term between the target and unconditional distributions.</p>
+    <h3>The edit becomes more local</h3>
+    <p>Does this make the edit more local? We accumulate the magnitude of each editing field over all steps and compare where it falls.</p>
+
+    <div class="card">
+      <div class="title">Accumulated editing-field response</div>
+      <div class="tabs" role="group" aria-label="Example" id="ftabs"></div>
+      <div class="fgrid" id="fgrid"></div>
+      <p class="prompt" id="fprompt"></p>
+    </div>
+
+    <p>Against the spatial masks of 161 PIE-Bench examples, at matched edit strength and with adaptive integration disabled, the GA field concentrates more of its response inside the editing region on every metric.</p>
+
+    <p class="answer">Evaluate both conditions at one shared observation of the current edit.</p>
+  </div>
+</section>
+
+<section id="progress">
+  <div class="col">
+    <h2><span class="n">2.</span>How far each step should go</h2>
+    <p>Inversion-free methods apply the velocity, evaluated at a noisy observation, to a separate clean editing state, and step it by the schedule length <span class="m" data-tex="\ell_i=\sigma_i-\sigma_{i+1}">ℓ_i = σ_i − σ_(i+1)</span>. Nothing ties progress through the noise schedule to progress of the edit itself.</p>
+    <p>We measure target-relative progress with the CLIP margin, the similarity to the target prompt minus the similarity to the source prompt, normalized by its final value.</p>
+
+    <div class="card">
+      <div class="title">Target-relative progress over integration steps (SD3)</div>
+      <div class="chart" id="prog" role="img" aria-label="Normalized CLIP margin over 32 integration steps. At step 16, FlowEdit has reached 0.15, the GA field 0.24, and GRAPE 0.55 of the final margin."><svg></svg></div>
+      <div class="legend"><span><i style="background:var(--fe)"></i>FlowEdit</span><span><i style="background:var(--ga)"></i>GA field</span><span><i style="background:var(--acc)"></i>GRAPE</span><button class="replay" id="replay" type="button">↻ Replay</button></div>
+    </div>
+
+    <p>Under standard integration, both FlowEdit and the GA field accumulate little margin in early and intermediate steps. Halfway through, they have realized about 15% and 24% of their final margin; most of the edit happens in the last, low-noise steps. The clean state lags behind the stage the noise schedule represents.</p>
+    <p>Progress-adaptive integration (PAI) compares each update with a clean-state reference, the point along the target displacement that the schedule implies at <span class="m" data-tex="\sigma_{i+1}">σ_(i+1)</span>, and extends the step by the projected shortfall <span class="m" data-tex="\Delta\ell_i">Δℓ_i</span> only when the edit falls behind:</p>
+    <div class="eq m" data-d="1" data-tex="z_{i+1}=z_i+\min\!\big(\ell_i+\Delta\ell_i,\;M\ell_i\big)\,u_i^{\mathrm{GA}}">z_(i+1) = z_i + min(ℓ_i + Δℓ_i, Mℓ_i) u_i^GA</div>
+    <p>The reference reuses the target velocity already computed for the GA field, so PAI adds no model evaluations. With it, GRAPE realizes over half of its final margin by the halfway step.</p>
+
+    <p class="answer">Lengthen the step only when the edit falls behind the schedule.</p>
+  </div>
+</section>
+
+<section id="grape">
+  <div class="col">
+    <h2><span class="n">3.</span>GRAPE</h2>
+    <p><b>GRAPE</b> (Gradient-Aligned, Progress-adaptive Editing) combines the two: the GA field gives the direction, PAI gives the step length. It is training-free and inversion-free, and since one shared observation lets the null prediction cancel, it uses three network calls per step where FlowEdit uses four.</p>
+    <div class="paper"><img class="wide" src="assets/fig/overview.webp?v=2" width="2915" height="844" alt="Overview of GRAPE: a shared noisy observation of the current edit is used to evaluate source and target velocities, and progress-adaptive integration compares the update with a clean-state reference." loading="lazy"></div>
+
+    <h3>Ablation</h3>
+    <p>Structure Distance (×10⁻³, lower is better) on SD3 at comparable CLIP-T. Each component reduces unintended change.</p>
+    <div class="ladder" id="ladder"></div>
+
+    <h3>Better trade-off on three backbones</h3>
+    <p>Each curve traces a target-guidance sweep on PIE-Bench. Higher CLIP-T and lower Structure Distance are better; GRAPE forms the upper-left envelope on SD3, FLUX.1-dev and Qwen-Image.</p>
+    <div class="paper"><img src="assets/fig/tradeoff.svg?v=2" width="475" height="194" alt="CLIP-T versus Structure Distance curves for SD3 Medium, FLUX.1-dev and Qwen-Image. GRAPE's curve lies upper-left of all baselines." loading="lazy"></div>
+
+    <h3>Better at every inference budget</h3>
+    <p>Each cell reports FlowEdit / GRAPE on SD3. With 10 editing updates and 30 evaluations, GRAPE preserves the source better than FlowEdit does with its full 132.</p>
+    <div class="tw">
+      <table>
+        <thead><tr><th>Steps (T / updates)</th><th>NFE</th><th>CLIP-T ↑</th><th>Structure ↓</th><th>PSNR ↑</th><th>LPIPS ↓</th></tr></thead>
+        <tbody>
+          <tr><td>50 / 33</td><td>132 / <b>99</b></td><td>26.48 / <b>26.56</b></td><td>10.99 / <b>6.47</b></td><td>26.99 / <b>29.78</b></td><td>45.1 / <b>29.7</b></td></tr>
+          <tr><td>20 / 13</td><td>52 / <b>39</b></td><td>26.37 / <b>26.58</b></td><td>11.19 / <b>8.28</b></td><td>26.59 / <b>28.63</b></td><td>47.1 / <b>37.6</b></td></tr>
+          <tr><td>15 / 10</td><td>40 / <b>30</b></td><td>26.46 / <b>26.76</b></td><td>13.31 / <b>9.77</b></td><td>25.71 / <b>27.88</b></td><td>54.0 / <b>43.5</b></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="tnote">On one RTX A6000 at the default budget, GRAPE takes 3.41 s per image versus 4.50 s for FlowEdit, at the same peak memory.</p>
+
+    <h3>Preferred by people</h3>
+    <p>21 participants each judged 20 blind pairs (420 judgments), choosing the result that better follows the instruction while preserving unrelated content.</p>
+    <div class="pref" id="pref"></div>
+    <div class="legend" style="margin-top:10px"><span><i style="background:var(--acc)"></i>Prefer GRAPE</span><span><i style="background:#d9dde4"></i>Not sure</span><span><i style="background:#b7bec9"></i>Prefer baseline</span></div>
+
+    <p class="answer">Better preservation at every budget, at lower cost.</p>
+  </div>
+</section>
+
+<section id="hires">
+  <div class="col">
+    <h2>Editing at 1024 × 1024</h2>
+    <p>On the 1024 × 1024 real-image set released by FlowEdit, with each method's PIE-Bench settings and no resolution-specific tuning.</p>
+    <div class="card">
+      <div class="tabs" role="group" aria-label="Example" id="htabs"></div>
+      <div class="hrpair" id="hrpair"></div>
+      <div class="hrrow" id="hrrow"></div>
+      <p class="prompt" id="hprompt"></p>
+    </div>
+  </div>
+</section>
+
+<section id="citation">
+  <div class="col">
+    <h2>Citation</h2>
+    <div class="cite">
+      <button class="cpy" id="copy" type="button">Copy</button>
+<pre id="bib">@inproceedings{choi2027grape,
+  title     = {GRAPE: Rethinking the Velocity Field and Integration
+               for Inversion-Free Flow Editing},
+  author    = {Choi, Useok and Jung, Sunyoung and Hwang, Seong Jae},
+  booktitle = {International Conference on Learning Representations},
+  year      = {2027}
+}</pre>
+    </div>
+  </div>
+</section>
+
+<footer><div class="col">MICV Lab, Department of Artificial Intelligence, Yonsei University</div></footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const IMG='assets/img/',V='.webp?v=2';
+const pos=(k,n)=>n>1?(k/(n-1)*100)+'% 0':'0 0';
+const img=(f,k,n,alt,lazy=true)=>`<img src="${IMG+f+V}" style="object-position:${pos(k,n)}" alt="${esc(alt)}"${lazy?' loading="lazy"':''}>`;
+function diff(a,b){
+  const A=a.split(' '),B=b.split(' '),n=A.length,m=B.length;
+  const L=Array.from({length:n+1},()=>new Array(m+1).fill(0));
+  const eq=(x,y)=>x.toLowerCase()===y.toLowerCase();
+  for(let i=n-1;i>=0;i--)for(let j=m-1;j>=0;j--)L[i][j]=eq(A[i],B[j])?L[i+1][j+1]+1:Math.max(L[i+1][j],L[i][j+1]);
+  const sa=[],sb=[];let i=0,j=0;
+  while(i<n&&j<m){if(eq(A[i],B[j])){sa.push(esc(A[i]));sb.push(esc(B[j]));i++;j++}else if(L[i+1][j]>=L[i][j+1]){sa.push(`<span class="d">${esc(A[i])}</span>`);i++}else{sb.push(`<span class="a">${esc(B[j])}</span>`);j++}}
+  while(i<n)sa.push(`<span class="d">${esc(A[i++])}</span>`);
+  while(j<m)sb.push(`<span class="a">${esc(B[j++])}</span>`);
+  return sa.join(' ')+'<span class="arr">→</span>'+sb.join(' ');
+}
+
+
+/* ---------- 1024 comparisons ---------- */
+const HIRES=[
+  ['rabbit','Rabbit → sculpture','A small brown and white rabbit sitting in a grassy field.','A small sculpture of a rabbit sitting in a grassy field.'],
+  ['bear','Brown bear → polar bear','A large brown bear walking through a grassy field.','A large polar bear walking through a grassy field.'],
+  ['owl','Brown owl → white owl','A small, brown owl standing on a patch of grass.','A small, white owl standing on a patch of grass.'],
+  ['dragon','Lizard → dragon','A large orange lizard sitting on a rock near the ocean.','A large dragon sitting on a rock near the ocean.'],
+];
+const HR_M=['Source','FlowEdit','FlowAlign','DRFS','DNAEdit','GRAPE'];
+let hi=0;
+$('htabs').innerHTML=HIRES.map((h,i)=>`<button data-i="${i}" aria-pressed="${i===0}">${esc(h[1])}</button>`).join('');
+function hshow(i){
+  hi=i;const [k,,a,b]=HIRES[i],f='hires-'+k;
+  $('hrpair').innerHTML=`<figure><figcaption>Source</figcaption><div class="t">${img(f,0,6,'Source: '+a)}</div></figure><figure class="me"><figcaption>GRAPE</figcaption><div class="t">${img(f,5,6,'GRAPE: '+b)}</div></figure>`;
+  $('hrrow').innerHTML=[1,2,3,4].map(j=>`<figure><figcaption>${HR_M[j]}</figcaption><div class="t">${img(f,j,6,HR_M[j]+': '+b)}</div></figure>`).join('');
+  $('hprompt').innerHTML=diff(a,b);
+  [...$('htabs').children].forEach((x,j)=>x.setAttribute('aria-pressed',j===i));
+}
+$('htabs').addEventListener('click',e=>{const x=e.target.closest('button');if(x)hshow(+x.dataset.i)});
+hshow(0);
+
+/* ---------- teaser (static) ---------- */
+const HERO=[['ladybug','Fabric','ladybug'],['liberty','Liberty with','flower'],['dog','Leopard','dog'],['bird','Green','bird'],['treeman','Eyes-closed','tree man'],['cat','Eyes-closed','cat']];
+// sprite tiles: 0 source, 1 GRAPE, 2 FlowEdit
+$('teaser').innerHTML=
+  `<span class="rl">Source</span>`+HERO.map((h,i)=>`<div class="${i>2?'x':''}">${img('hero-'+h[0],0,3,'Source image',false)}</div>`).join('')+
+  `<span class="rl me">GRAPE</span>`+HERO.map((h,i)=>`<div class="${i>2?'x':''}">${img('hero-'+h[0],1,3,'GRAPE: '+h[1]+' '+h[2],false)}</div>`).join('')+
+  `<span></span>`+HERO.map((h,i)=>`<div class="pr ${i>2?'x':''}"><em>${esc(h[1])}</em> ${esc(h[2])}</div>`).join('');
+
+/* ---------- editing fields ---------- */
+const FIELDS=[
+  ['calm','Calm → laughing','a detailed oil painting of a calm beautiful woman with stars in her hair','a detailed oil painting of a laughing beautiful woman with stars in her hair'],
+  ['sun','Sun → moon','the sun over an old farmhouse','the moon over an old farmhouse'],
+  ['bread','Bread → meat','bread on a wooden table with tomatoes and a napkin','meat on a wooden table with tomatoes and a napkin'],
+];
+let fi=0;
+$('ftabs').innerHTML=FIELDS.map((f,i)=>`<button data-i="${i}" aria-pressed="${i===0}">${esc(f[1])}</button>`).join('');
+function fields(){
+  const [k,,a,b]=FIELDS[fi],f='field-'+k;
+  // tiles: 0 source, 1 FlowEdit field, 2 FlowEdit result, 3 GA field, 4 GA result
+  const c=(j,alt)=>`<div class="cell">${img(f,j,5,alt,false)}</div>`;
+  $('fgrid').innerHTML=
+    `<span></span><span class="h">Source</span><span class="h">FlowEdit</span><span class="h me">GA field</span>`+
+    `<span class="rl">Edited result</span>${c(0,'Source image')}${c(2,'FlowEdit result')}${c(4,'GA field result')}`+
+    `<span class="rl">Field response</span><div class="cell empty"></div>${c(1,'FlowEdit accumulated field response')}${c(3,'GA field accumulated field response')}`;
+  $('fprompt').innerHTML=diff(a,b);
+  [...$('ftabs').children].forEach((x,j)=>x.setAttribute('aria-pressed',j===fi));
+}
+$('ftabs').addEventListener('click',e=>{const x=e.target.closest('button');if(x){fi=+x.dataset.i;fields()}});
+fields();
+
+/* ---------- progress chart ---------- */
+const PROG={
+  fe:[0,.007,.002,0,-.002,.005,.002,.011,.025,.025,.034,.047,.062,.072,.095,.123,.15,.184,.219,.284,.338,.402,.449,.522,.594,.654,.717,.782,.844,.9,.954,.997,1],
+  ga:[0,.01,.011,.007,-.001,.002,.008,.012,.03,.052,.074,.086,.123,.149,.161,.199,.237,.279,.33,.373,.419,.472,.517,.553,.631,.693,.767,.839,.891,.941,.973,.997,1],
+  gr:[0,.032,.034,.05,.077,.117,.165,.218,.252,.29,.333,.37,.388,.431,.466,.504,.546,.592,.634,.651,.673,.698,.717,.758,.798,.852,.895,.937,.958,.982,.993,1,1]
+};
+const psvg=$('prog').querySelector('svg');
+function drawProg(){
+  const W=psvg.clientWidth||600,H=250,l=40,r=12,t=10,b=38,pw=W-l-r,ph=H-t-b;
+  const X=i=>l+i/32*pw,Y=v=>t+(1-v)*ph;
+  const line=(d,c,w)=>`<path class="cv" d="${d.map((v,i)=>(i?'L':'M')+X(i).toFixed(1)+' '+Y(Math.max(v,0)).toFixed(1)).join('')}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"/>`;
+  let g='';
+  [0,.25,.5,.75,1].forEach(v=>{g+=`<line class="ax" x1="${l}" x2="${W-r}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${l-8}" y="${Y(v)+4}" text-anchor="end">${v}</text>`});
+  [0,8,16,24,32].forEach(i=>{g+=`<text x="${X(i)}" y="${H-b+18}" text-anchor="middle">${i}</text>`});
+  g+=`<text x="${l+pw/2}" y="${H-3}" text-anchor="middle">Integration step</text>`;
+  g+=`<line x1="${X(16)}" x2="${X(16)}" y1="${t}" y2="${t+ph}" stroke="#c9cfd8" stroke-dasharray="3 4"/>`;
+  g+=line(PROG.fe,'var(--fe)',2)+line(PROG.ga,'var(--ga)',2)+line(PROG.gr,'var(--acc)',2.6);
+  g+='<g class="mk">';
+  [['gr','var(--acc)'],['ga','var(--ga)'],['fe','var(--fe)']].forEach(([k,c])=>{
+    const v=PROG[k][16],o={gr:[-8,-6,'end'],ga:[-8,-4,'end'],fe:[8,12,'start']}[k];
+    g+=`<circle cx="${X(16)}" cy="${Y(v)}" r="3.5" fill="${c}"/><text x="${X(16)+o[0]}" y="${Y(v)+o[1]}" text-anchor="${o[2]}" style="fill:${c};font-weight:600">${Math.round(v*100)}%</text>`;
+  });
+  g+='</g>';
+  psvg.setAttribute('viewBox',`0 0 ${W} ${H}`);psvg.style.height=H+'px';psvg.innerHTML=g;
+}
+const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function animateProg(){
+  if(reduced)return;
+  const mk=psvg.querySelector('.mk');
+  if(mk){mk.style.transition='none';mk.style.opacity=0;}
+  psvg.querySelectorAll('.cv').forEach((p,k)=>{
+    const L=p.getTotalLength();
+    p.style.transition='none';p.style.strokeDasharray=L;p.style.strokeDashoffset=L;
+    p.getBoundingClientRect();
+    p.style.transition=`stroke-dashoffset 1.6s ease ${k*0.25}s`;p.style.strokeDashoffset=0;
+  });
+  if(mk){mk.getBoundingClientRect();mk.style.transition='opacity .5s ease 2.1s';mk.style.opacity=1;}
+}
+let progSeen=false;
+new ResizeObserver(()=>{drawProg();if(!progSeen&&!reduced){psvg.querySelectorAll('.cv').forEach(p=>{const L=p.getTotalLength();p.style.strokeDasharray=L;p.style.strokeDashoffset=L});const mk=psvg.querySelector('.mk');if(mk)mk.style.opacity=0}}).observe(psvg);
+drawProg();
+if('IntersectionObserver' in window&&!reduced){
+  const io=new IntersectionObserver(es=>{if(es[0].isIntersecting){progSeen=true;animateProg();io.disconnect()}},{threshold:.5});
+  io.observe($('prog'));
+}else progSeen=true;
+$('replay').onclick=animateProg;
+
+/* ---------- ablation ladder ---------- */
+const LAD=[['FlowEdit',10.99],['GA field',7.97],['GRAPE (GA field + PAI)',6.54]];
+$('ladder').innerHTML=LAD.map(([n,v],i)=>`<div class="row${i===LAD.length-1?' me':''}"><span>${n}</span><div class="tr"><i style="width:${v/11*100}%"></i></div><b>${v.toFixed(2)}</b></div>`).join('');
+
+/* ---------- human preference ---------- */
+const PREF=[['FlowEdit',72,12,16],['FlowAlign',57,15,28],['DRFS',76,8,16],['DNAEdit',76,11,13]];
+$('pref').innerHTML=PREF.map(([n,a,b,c])=>`<div class="row"><span>vs. ${n}</span><div class="st" role="img" aria-label="Prefer GRAPE ${a}%, not sure ${b}%, prefer ${n} ${c}%"><span class="s1" style="width:${a}%">${a}%</span><span class="s2${b<14?' sm':''}" style="width:${b}%">${b}%</span><span class="s3${c<14?' sm':''}" style="width:${c}%">${c}%</span></div></div>`).join('');
+
+/* ---------- math ---------- */
+const narrow=matchMedia('(max-width: 600px)').matches;
+if(window.katex)document.querySelectorAll('.m').forEach(el=>{try{katex.render((narrow&&el.dataset.sm)||el.dataset.tex,el,{displayMode:!!el.dataset.d,throwOnError:false,trust:c=>c.command==='\\htmlClass',strict:false})}catch(e){}});
+
+/* ---------- copy ---------- */
+$('copy').onclick=async()=>{
+  try{await navigator.clipboard.writeText($('bib').textContent);$('copy').textContent='Copied'}
+  catch(e){const r=document.createRange();r.selectNodeContents($('bib'));const s=getSelection();s.removeAllRanges();s.addRange(r);$('copy').textContent='Press ⌘C'}
+  setTimeout(()=>$('copy').textContent='Copy',2000);
+};
+}
+</script>
+</body>
+</html>

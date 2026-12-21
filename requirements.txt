@@ -1,0 +1,12 @@
+# Versions this was developed and evaluated with. Nothing here is pinned tightly on purpose except diffusers,
+# whose FlowMatchEulerDiscreteScheduler defines the sigma schedule every method reads.
+torch==2.12.0
+diffusers==0.33.1
+transformers==4.47.1
+accelerate==1.2.1
+sentencepiece
+protobuf
+numpy==1.26.0
+pillow
+tqdm
+torchvision
