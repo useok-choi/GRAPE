@@ -3,7 +3,7 @@
 **Useok Choi, Sunyoung Jung, Seong Jae Hwang**  
 MICV Lab, Yonsei University
 
-[Project page](https://useok-choi.github.io/GRAPE/) · Paper (arXiv, coming soon)
+[Project page](https://useok-choi.github.io/GRAPE/) · [Paper (arXiv)](https://arxiv.org/abs/2612.46980)
 
 ![GRAPE edits on SD3](assets/teaser.webp)
 
